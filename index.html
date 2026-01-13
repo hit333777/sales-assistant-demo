@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>営業アシスタントAI</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 0;
+    }
+    .app {
+      max-width: 1200px;
+      margin: 24px auto 40px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+    }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    .subtitle { margin: 0 0 16px; font-size: 13px; color: #6b7280; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      padding: 16px;
+      background: #f9fafb;
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: #111827;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #e5e7eb;
+      background: #fff;
+      color: #6b7280;
+    }
+
+    .field { margin-bottom: 10px; }
+    .field-row { display: flex; gap: 8px; }
+    .field-row .field { flex: 1; }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: #374151;
+      margin-bottom: 4px;
+    }
+    input[type="text"], select, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      font-size: 13px;
+      border-radius: 10px;
+      border: 1px solid #d1d5db;
+      background: #ffffff;
+    }
+    textarea { resize: vertical; min-height: 54px; }
+
+    .divider {
+      height: 1px;
+      background: #e5e7eb;
+      margin: 14px 0;
+    }
+
+    .actions {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-primary { background: #2563eb; color: #ffffff; }
+    .btn-secondary { background: #e5e7eb; color: #111827; }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .answers { display: flex; flex-direction: column; gap: 10px; }
+    .answer-section {
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      padding: 12px 12px;
+    }
+    .answer-title { font-size: 13px; font-weight: 700; color: #111827; margin-bottom: 6px; }
+    .answer-body {
+      font-size: 12.5px;
+      color: #374151;
+      white-space: pre-wrap;
+      min-height: 44px;
+    }
+    .status { margin-top: 8px; font-size: 11px; color: #6b7280; text-align: right; }
+
+    /* ミニチャット */
+    .chat {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chat-log {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      background: #fff;
+      padding: 10px;
+      height: 240px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      max-width: 92%;
+      padding: 8px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      border: 1px solid #e5e7eb;
+    }
+    .msg.user { align-self: flex-end; background: #eff6ff; border-color: #bfdbfe; }
+    .msg.ai { align-self: flex-start; background: #f9fafb; }
+    .chat-row { display: flex; gap: 8px; }
+    .chat-row textarea { min-height: 44px; }
+    .chat-row button { white-space: nowrap; }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <h1>営業アシスタントAI</h1>
+    <p class="subtitle">受注情報から、注意点・確認事項・社内相談ポイントを整理します。</p>
+
+    <form id="order-form" autocomplete="off">
+      <div class="layout">
+        <!-- 入力エリア -->
+        <div class="panel">
+          <div class="panel-title">
+            <span>受注情報</span>
+            <span class="pill">必須あり</span>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="customerType">得意先区分</label>
+              <select id="customerType">
+                <option value="">選択してください</option>
+                <option>一般食品メーカー</option>
+                <option>大手食品メーカー</option>
+                <option>飲料メーカー</option>
+                <option>日雑・ホームケア</option>
+                <option>医薬・医療関連</option>
+                <option>その他</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="usage">製品の用途（必須）</label>
+              <input id="usage" type="text" placeholder="例：冷凍食品、レトルト、日用品詰替袋" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="structure">構成・材料（必須）</label>
+            <textarea id="structure" placeholder="例：PET12 / AL7 / LLDPE60"></textarea>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="laminateType">ラミ種類（必須）</label>
+              <input id="laminateType" type="text" placeholder="例：ドライラミ、押出ラミ（PE）" />
+            </div>
+            <div class="field">
+              <label for="machine">予定設備（わかれば）</label>
+              <input id="machine" type="text" placeholder="例：ドライ1、押出1、スリット1、製袋1" />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="thickness">厚み（わかれば）</label>
+              <input id="thickness" type="text" placeholder="例：合計80μ" />
+            </div>
+            <div class="field">
+              <label for="width">幅・仕上がりサイズ（わかれば）</label>
+              <input id="width" type="text" placeholder="例：200×300mm 三方シール" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="filling">想定される充填内容（必須）</label>
+            <textarea id="filling" placeholder="例：油分あり、酸性、アルコール分、粉体、粒あり など"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="storage">想定される保管条件（必須）</label>
+            <textarea id="storage" placeholder="例：常温、冷凍（-18℃）、高温多湿、温度変動あり"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="processing">印刷・加工条件メモ（あれば）</label>
+            <textarea id="processing" placeholder="例：マットニス全面、表刷り／裏刷り、シール条件の制約"></textarea>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="sterilization">殺菌・加熱条件（あれば）</label>
+              <input id="sterilization" type="text" placeholder="例：レトルト 121℃30分、ボイル 90℃40分" />
+            </div>
+            <div class="field">
+              <label for="quantity">想定ロット・数量（あれば）</label>
+              <input id="quantity" type="text" placeholder="例：初回 3万枚、月次 5ロット" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="special">顧客からの特別要求・制約（あれば）</label>
+            <textarea id="special" placeholder="例：臭いNG、アルミ不可、環境配慮材希望、厚み変更NG"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="similarIssue">過去に似た構成で気になった点（あれば）</label>
+            <textarea id="similarIssue" placeholder="例：ピンホール経験あり、シール不良が出やすい構成"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="expectedClaim">想定されるクレーム・懸念点（あれば）</label>
+            <textarea id="expectedClaim" placeholder="例：層間剥離が不安、臭い移りが心配"></textarea>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="panel-title">
+            <span>その他AIに確認したいこと</span>
+            <span class="pill">任意</span>
+          </div>
+          <div class="field">
+            <label for="otherQuestion">質問（任意）</label>
+            <textarea id="otherQuestion" placeholder="例：この構成で冷凍解凍を繰り返すと何が心配？"></textarea>
+          </div>
+        </div>
+
+        <!-- 回答エリア -->
+        <div class="panel">
+          <div class="panel-title">AIの回答</div>
+
+          <div class="answers">
+            <div class="answer-section">
+              <div class="answer-title">1) 要点</div>
+              <div id="ans-first" class="answer-body"></div>
+            </div>
+
+            <div class="answer-section">
+              <div class="answer-title">2) 重要リスク（不良・クレーム予兆）</div>
+              <div id="ans-risk" class="answer-body"></div>
+            </div>
+
+            <div class="answer-section">
+              <div class="answer-title">3) 営業が確認すべき事項（客先への確認）</div>
+              <div id="ans-check" class="answer-body"></div>
+            </div>
+
+            <div class="answer-section">
+              <div class="answer-title">4) 社内相談ポイント（製造・品証・技術）</div>
+              <div id="ans-internal" class="answer-body"></div>
+            </div>
+
+            <div class="answer-section">
+              <div class="answer-title">5) 過去事例の類似（将来RAG）</div>
+              <div id="ans-claims" class="answer-body"></div>
+            </div>
+
+            <div class="answer-section">
+              <div class="answer-title">6) 追加ヒアリング候補</div>
+              <div id="ans-questions" class="answer-body"></div>
+            </div>
+
+            <div class="answer-section">
+              <div class="answer-title">ミニチャット（連続）</div>
+              <div class="chat">
+                <div id="chat-log" class="chat-log" aria-live="polite"></div>
+                <div class="chat-row">
+                  <textarea id="chat-input" placeholder="追加の質問を入力"></textarea>
+                  <button type="button" class="btn-primary" id="chat-send">送信</button>
+                </div>
+                <div class="actions" style="justify-content:flex-start; margin-top:0;">
+                  <button type="button" class="btn-secondary" id="chat-seed">左の質問を入れる</button>
+                  <button type="button" class="btn-secondary" id="chat-clear">チャット消去</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="answer-section">
+              <div class="answer-title">注意</div>
+              <div class="answer-body">AIによる回答は参考情報です。実際の仕様可否・条件は、必ず材料メーカーおよび加工先へ確認してください。</div>
+            </div>
+          </div>
+
+          <div class="status" id="status">未実行</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn-secondary" id="clear-btn">クリア</button>
+        <button type="submit" class="btn-primary" id="run-btn">AIに確認</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById("order-form");
+    const clearBtn = document.getElementById("clear-btn");
+    const runBtn = document.getElementById("run-btn");
+    const statusEl = document.getElementById("status");
+
+    const get = (id) => document.getElementById(id);
+
+    const fields = {
+      customerType: get("customerType"),
+      usage: get("usage"),
+      structure: get("structure"),
+      laminateType: get("laminateType"),
+      machine: get("machine"),
+      thickness: get("thickness"),
+      width: get("width"),
+      filling: get("filling"),
+      storage: get("storage"),
+      processing: get("processing"),
+      sterilization: get("sterilization"),
+      quantity: get("quantity"),
+      special: get("special"),
+      similarIssue: get("similarIssue"),
+      expectedClaim: get("expectedClaim"),
+      otherQuestion: get("otherQuestion"),
+    };
+
+    const ansFirst = get("ans-first");
+    const ansRisk = get("ans-risk");
+    const ansCheck = get("ans-check");
+    const ansInternal = get("ans-internal");
+    const ansClaims = get("ans-claims");
+    const ansQuestions = get("ans-questions");
+
+    // --- ミニチャット ---
+    const chatLogEl = get("chat-log");
+    const chatInputEl = get("chat-input");
+    const chatSendBtn = get("chat-send");
+    const chatSeedBtn = get("chat-seed");
+    const chatClearBtn = get("chat-clear");
+    const CHAT_STORAGE_KEY = "sales-assistant-chat-v1";
+
+    const NOTICE_LINE = "※ AIによる回答は参考情報です。実際の仕様可否・条件は、必ず材料メーカーおよび加工先へ確認してください。";
+
+    function v(el) { return (el.value || "").trim(); }
+
+    function buildCaseBlock() {
+      const lines = [];
+      const push = (label, val) => { if (val) lines.push(label + "： " + val); };
+
+      push("得意先区分", v(fields.customerType));
+      push("用途", v(fields.usage));
+      push("構成・材料", v(fields.structure));
+      push("ラミ種類", v(fields.laminateType));
+      push("予定設備", v(fields.machine));
+      push("厚み", v(fields.thickness));
+      push("幅・仕上がり", v(fields.width));
+      push("充填内容", v(fields.filling));
+      push("保管条件", v(fields.storage));
+      push("加工条件メモ", v(fields.processing));
+      push("殺菌・加熱条件", v(fields.sterilization));
+      push("数量", v(fields.quantity));
+      push("特別要求", v(fields.special));
+      push("過去の気になり", v(fields.similarIssue));
+      push("営業の懸念", v(fields.expectedClaim));
+
+      return "【案件情報】\n" + (lines.length ? lines.join("\n") : "（未入力）");
+    }
+
+    function setOutputs(obj) {
+      ansFirst.textContent = obj.first || "";
+      ansRisk.textContent = obj.risk || "";
+      ansCheck.textContent = obj.check || "";
+      ansInternal.textContent = obj.internal || "";
+      ansClaims.textContent = obj.claims || "";
+      ansQuestions.textContent = obj.questions || "";
+    }
+
+    function missingRequired() {
+      const missing = [];
+      if (!v(fields.usage)) missing.push("製品の用途");
+      if (!v(fields.structure)) missing.push("構成・材料");
+      if (!v(fields.laminateType)) missing.push("ラミ種類");
+      if (!v(fields.filling)) missing.push("想定される充填内容");
+      if (!v(fields.storage)) missing.push("想定される保管条件");
+      return missing;
+    }
+
+    // 固定出力（UI検証用）
+    async function callAi(caseBlock) {
+      const machine = v(fields.machine);
+
+      const internalExtra = machine
+        ? ("・予定設備（" + machine + "）での近似構成・用途の実績有無を確認する\n" +
+           "・同設備の制約（幅、テンション、乾燥、条件固定の有無）を製造・技術へ事前確認する\n")
+        : ("・予定設備が未定の場合、決まり次第「設備実績」「制約」を製造・技術へ事前確認する\n");
+
+      return {
+        first:
+          "・案件の全体像\n" +
+          "・優先して見るべき論点\n" +
+          "・この案件で特に注意すべき考え方\n\n" +
+          NOTICE_LINE + "\n\n" +
+          "▼案件情報（入力内容）\n" + caseBlock,
+
+        risk:
+          "・シール強度不足／シール外観不良\n" +
+          "・層間剥離（用途・温度条件・構成との相性）\n" +
+          "・ピンホール／摩耗・擦れ\n" +
+          "・臭い移り／内容物影響\n" +
+          "・ブロッキング（保管条件・巻取り条件）",
+
+        check:
+          "・内容物の詳細（油分、pH、アルコール分、香気、粒径など）\n" +
+          "・流通条件（冷凍⇄解凍の繰り返し、積載、摩耗条件）\n" +
+          "・最終包装形態（袋形状、充填温度、シール条件）\n" +
+          "・要求性能（バリア、耐熱・耐寒、耐摩耗、外観）",
+
+        internal:
+          "・近似構成での加工実績有無を確認する\n" +
+          internalExtra +
+          "・スリット／製袋で注意すべき点（シワ、カール、シール）を確認する\n" +
+          "・必要に応じて事前評価（シール、耐寒、落下、摩耗、バリア）を検討する",
+
+        claims:
+          "・近似構成・近似用途での過去事例を参照する枠です\n" +
+          "・将来的にクレームDBと連動して提示します",
+
+        questions:
+          "・保管期間と温度変動の有無\n" +
+          "・充填温度、シール条件の指定有無\n" +
+          "・外装・輸送形態（段ボール、バルク、擦れ条件）"
+      };
+    }
+
+    function loadChat() {
+      try {
+        const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+    function saveChat(messages) {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages));
+    }
+    function renderChat(messages) {
+      chatLogEl.innerHTML = "";
+      for (const m of messages) {
+        const div = document.createElement("div");
+        div.className = "msg " + (m.role === "user" ? "user" : "ai");
+        div.textContent = m.content;
+        chatLogEl.appendChild(div);
+      }
+      chatLogEl.scrollTop = chatLogEl.scrollHeight;
+    }
+
+    // 固定返信（連続チャット）
+    async function callChat(caseBlock, chatMessages) {
+      const lastUser = [...chatMessages].reverse().find(m => m.role === "user")?.content || "";
+      return (
+        "受け取った質問\n" + lastUser + "\n\n" +
+        "追加で確認したい条件\n" +
+        "・用途（常温／冷凍／加熱）\n" +
+        "・内容物の性質（油分／酸性／アルコール等）\n" +
+        "・保管・流通条件（温度変動、結露、期間）\n\n" +
+        "▼参照（入力済み案件情報）\n" + caseBlock.split("\n").slice(0, 8).join("\n")
+      );
+    }
+
+    // 初期チャット
+    let chatMessages = loadChat();
+    if (!chatMessages.length) {
+      chatMessages = [
+        { role: "ai", content: "ここでは案件に関する追加質問を続けることができます。" },
+      ];
+      saveChat(chatMessages);
+    }
+    renderChat(chatMessages);
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      runBtn.disabled = true;
+      statusEl.textContent = "実行中です";
+
+      const missing = missingRequired();
+      const caseBlock = buildCaseBlock();
+
+      // 必須が欠けている場合：答えられる箇所は無理に埋めない。不足だけ明示する
+      if (missing.length) {
+        setOutputs({
+          first: "",
+          risk: "",
+          check: "",
+          internal: "",
+          claims: "",
+          questions:
+            "必須項目が不足しています\n" +
+            "・不足： " + missing.join("、") + "\n\n" +
+            "入力後に再実行してください。\n\n" +
+            "▼案件情報（入力内容）\n" + caseBlock
+        });
+        statusEl.textContent = "必須項目が不足しています";
+        runBtn.disabled = false;
+        return;
+      }
+
+      const out = await callAi(caseBlock);
+      setOutputs(out);
+
+      statusEl.textContent = "完了しました";
+      runBtn.disabled = false;
+    });
+
+    clearBtn.addEventListener("click", () => {
+      Object.values(fields).forEach((el) => { el.value = ""; });
+      setOutputs({ first:"", risk:"", check:"", internal:"", claims:"", questions:"" });
+      statusEl.textContent = "クリアしました";
+    });
+
+    chatSeedBtn.addEventListener("click", () => {
+      const q = v(fields.otherQuestion);
+      if (!q) return;
+      chatInputEl.value = q;
+      fields.otherQuestion.value = "";
+      chatInputEl.focus();
+    });
+
+    chatClearBtn.addEventListener("click", () => {
+      chatMessages = [
+        { role: "ai", content: "ここでは案件に関する追加質問を続けることができます。" },
+      ];
+      saveChat(chatMessages);
+      renderChat(chatMessages);
+    });
+
+    chatSendBtn.addEventListener("click", async () => {
+      const text = (chatInputEl.value || "").trim();
+      if (!text) return;
+
+      chatSendBtn.disabled = true;
+
+      chatMessages.push({ role: "user", content: text });
+      renderChat(chatMessages);
+      saveChat(chatMessages);
+
+      const caseBlock = buildCaseBlock();
+      const aiReply = await callChat(caseBlock, chatMessages);
+
+      chatMessages.push({ role: "ai", content: aiReply });
+      renderChat(chatMessages);
+      saveChat(chatMessages);
+
+      chatInputEl.value = "";
+      chatSendBtn.disabled = false;
+      chatInputEl.focus();
+    });
+  </script>
+</body>
+</html>
